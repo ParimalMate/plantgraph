@@ -48,6 +48,7 @@ work is still marked as to do, and nothing is stored twice.
 | `Historian ... failed 5 times` | The REST API is down | Run again later. The watermarks have not moved past the missing data |
 | `Another pipeline run is in progress` | Two runs at the same time | Wait for the first one |
 | `The database is not available` (API, 503) | Postgres is down | `make up` |
+| `port is already allocated` | Another program uses port 5432, 1883, 8000 or 8001, often a Postgres of your own | Stop that program, or change the first port number in `docker-compose.yml` |
 | `... no space left on device` | The disk is full | `make clean`, or drop old partitions (below) |
 
 ## Why is a value missing?
