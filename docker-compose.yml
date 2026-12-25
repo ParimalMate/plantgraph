@@ -5,6 +5,8 @@ name: plantgraph
 x-python: &python
   build: .
   image: plantgraph:local
+  # Files written to ./data and ./results belong to you, not to root.
+  user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
   environment: &python-env
     DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
     HISTORIAN_URL: http://historian:8001
@@ -25,7 +27,7 @@ services:
       -c effective_cache_size=5GB
       -c work_mem=64MB
       -c maintenance_work_mem=512MB
-      -c max_wal_size=8GB
+      -c max_wal_size=4GB
       -c checkpoint_timeout=15min
       -c random_page_cost=1.1
       -c timezone=UTC
@@ -49,6 +51,59 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+
+  # The simulated historian. Every 25th request fails on purpose.
+  historian:
+    <<: *python
+    command: uvicorn sources.historian_api:app --host 0.0.0.0 --port 8001 --no-access-log
+    environment:
+      HISTORIAN_DATA: data/${PROFILE:-small}-${SEED:-42}
+      FAIL_EVERY: "25"
+    volumes: ["./data:/app/data:ro"]
+    ports: ["127.0.0.1:8001:8001"]
+    healthcheck: &http-health
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://127.0.0.1:8001/health').raise_for_status()"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  api:
+    <<: *python
+    command: uvicorn plantgraph.api:app --host 0.0.0.0 --port 8000 --no-access-log
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on: {postgres: {condition: service_healthy}}
+    healthcheck:
+      <<: *http-health
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://127.0.0.1:8000/health').raise_for_status()"]
+
+  # --- One-off commands ---
+
+  generator:
+    <<: *python
+    profiles: [tools]
+    command: python -m generator
+    volumes: ["./data:/app/data", "./ground_truth:/app/ground_truth"]
+
+  # The pipeline cannot see the ground truth: that folder is not mounted here.
+  pipeline:
+    <<: *python
+    profiles: [tools]
+    environment:
+      <<: *python-env
+      API_URL: http://api:8000
+    volumes: ["./data:/app/data:ro"]
+
+  evaluation:
+    <<: *python
+    profiles: [tools]
+    environment:
+      <<: *python-env
+      GIT_COMMIT: ${GIT_COMMIT:-unknown}
+      HOST_HARDWARE: ${HOST_HARDWARE:-unknown}
+    volumes:
+      - ./data:/app/data
+      - ./ground_truth:/app/ground_truth
+      - ./results:/app/results
 
 volumes:
   pgdata:

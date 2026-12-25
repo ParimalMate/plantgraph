@@ -7,3 +7,4 @@ __pycache__/
 data/
 ground_truth/
 .DS_Store
+results/test-report.xml

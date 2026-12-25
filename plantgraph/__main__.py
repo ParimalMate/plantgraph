@@ -8,7 +8,7 @@ import httpx
 
 from plantgraph.build import build_model
 from plantgraph.config import database_url, historian_url, load_config, mqtt_host, mqtt_port
-from plantgraph.db import connect, create_schema, start_run
+from plantgraph.db import connect, create_schema, drop_schema, start_run
 from plantgraph.extract_alarms import AlarmReceiver
 from plantgraph.extract_files import load_csv, load_reading_files
 from plantgraph.extract_historian import HistorianClient, as_of_or_now, load_new_readings
@@ -19,6 +19,27 @@ def init_db(args, config) -> None:
     with connect(database_url()) as conn:
         create_schema(conn)
     print("Database schema is ready.")
+
+
+def reset_db(args, config) -> None:
+    """Start with an empty database. Asks first if there is something to lose."""
+    with connect(database_url()) as conn:
+        exists = conn.execute("SELECT to_regclass('ops.run_log') AS name").fetchone()["name"]
+        runs = (
+            conn.execute("SELECT count(*) AS n FROM ops.run_log").fetchone()["n"] if exists else 0
+        )
+        if runs and not args.yes:
+            print(f"WARNING: this deletes all PlantGraph data in the database ({runs} runs),")
+            print("including review decisions. The source files are not touched.")
+            try:
+                answer = input("Type 'yes' to continue: ")
+            except EOFError:
+                answer = ""
+            if answer.strip().lower() != "yes":
+                raise SystemExit("Stopped. Nothing was deleted.")
+        drop_schema(conn)
+        create_schema(conn)
+    print("The database is empty and ready.")
 
 
 def files(args, config) -> None:
@@ -133,6 +154,8 @@ def main() -> None:
         return command
 
     add("init-db", init_db, "create the database schema (safe to repeat)")
+    command = add("reset-db", reset_db, "delete all data and create an empty schema")
+    command.add_argument("--yes", action="store_true", help="do not ask")
     command = add("files", files, "load the CSV files of a source folder into raw")
     command.add_argument("folder", type=Path)
     command.add_argument("--readings", action="store_true", help="also bulk load the readings")

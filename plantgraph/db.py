@@ -46,6 +46,13 @@ def create_schema(conn) -> None:
             conn.execute(path.read_text())
 
 
+def drop_schema(conn) -> None:
+    """Delete everything PlantGraph stored in this database."""
+    with conn.transaction():
+        conn.execute("SET LOCAL client_min_messages = warning")
+        conn.execute("DROP SCHEMA IF EXISTS raw, staging, model, ops CASCADE")
+
+
 def days_between(first: date, last: date) -> list[date]:
     return [first + timedelta(days=n) for n in range((last - first).days + 1)]
 
