@@ -51,7 +51,8 @@ there is no reason to write data that is thrown away.
 
 `INSERT ... ON CONFLICT (timeseries_id, ts)` needs a unique B-tree index on exactly these columns.
 Without it, safe re-runs would need another mechanism. So design (d) in the benchmark was needed
-anyway. The timings in [RESULTS.md](../results/RESULTS.md) show whether it is also the fastest.
+anyway. The timings in [RESULTS.md](../results/RESULTS.md) confirm it: for one sensor it is also by
+far the fastest. It costs an index about half the size of the table.
 
 BRIN stores the lowest and highest time per block of pages. Daily partitions already do that job
 for time, and BRIN on time cannot find one sensor among 500.
