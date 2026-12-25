@@ -144,7 +144,14 @@ def check_day(conn, day: date, quality: dict) -> int:
 def load_day(run, conn, day: date, quality: dict) -> int:
     """Replace one day in the model. All of it commits, or none of it."""
     began = time.perf_counter()
-    params = {"day": day, "run_id": run.run_id, "late_minutes": quality["late_minutes"]}
+    midnight = datetime.combine(day, day_time(), UTC)
+    params = {
+        "day": day,
+        "day_start": midnight,
+        "day_end": midnight + timedelta(days=1),
+        "run_id": run.run_id,
+        "late_minutes": quality["late_minutes"],
+    }
     with conn.transaction():
         run_file(conn, "transform/release_from_quarantine.sql", params)
         quarantined = run_file(conn, "transform/quarantine_day.sql", params)

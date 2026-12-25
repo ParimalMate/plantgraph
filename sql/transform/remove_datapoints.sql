@@ -1,6 +1,7 @@
 -- Remove readings of this day that a rebuild no longer considers good.
+-- Exact timestamps (not a date) let Postgres go straight to this day's partition.
 DELETE FROM model.datapoints AS d
-WHERE d.ts >= %(day)s::date AND d.ts < %(day)s::date + 1
+WHERE d.ts >= %(day_start)s AND d.ts < %(day_end)s
   AND NOT EXISTS (
       SELECT 1
       FROM staging.readings AS s
