@@ -93,5 +93,6 @@ CREATE TABLE IF NOT EXISTS ops.sensor_day_stats (
     median        double precision,
     noise         double precision,  -- typical minute-to-minute noise
     repeat_share  double precision,  -- share of readings equal to the one before
+    smallest_step double precision,  -- smallest change the sensor can show, e.g. 0.1
     PRIMARY KEY (timeseries_id, day)
 );

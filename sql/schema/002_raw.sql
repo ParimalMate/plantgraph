@@ -2,8 +2,6 @@
 -- A row that is delivered again later (replay, lookback) is not stored twice.
 CREATE SCHEMA IF NOT EXISTS raw;
 
--- The loader sets plantgraph.run_id once per transaction, so COPY can fill the
--- run_id column without touching every line of the file.
 CREATE TABLE IF NOT EXISTS raw.historian_readings (
     raw_id      bigint GENERATED ALWAYS AS IDENTITY,
     reading_day date        NOT NULL,          -- the day we asked the source for

@@ -39,3 +39,8 @@ CREATE UNLOGGED TABLE IF NOT EXISTS staging.events (
     raw_id bigint, event_id text, ts timestamptz, source_tag text, area_hint text,
     severity text, message text, run_id int
 );
+
+-- Problems found in small reference data (assets, work orders, alarms, tags).
+CREATE UNLOGGED TABLE IF NOT EXISTS staging.record_problems (
+    source text, raw_id bigint, check_name text, reason text
+);

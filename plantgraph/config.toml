@@ -1,0 +1,80 @@
+# All settings of the pipeline in one place.
+# Thresholds were tuned on seed 42 only. See docs/design-decisions.md.
+
+[database]
+workers = 5                 # parallel connections for the bulk load (Docker VM has 6 CPUs)
+
+[historian]
+first_day = 2026-11-01      # where a sensor without a watermark starts reading
+lookback_hours = 24         # re-read this much before the watermark, to catch late rows
+page_size = 2000            # rows per REST request
+sensors_per_batch = 50      # sensors saved in one database transaction
+max_attempts = 5            # tries per request before giving up
+backoff_seconds = 0.2       # wait after the first failure; doubles each time
+
+[mqtt]
+topic = "plant/alarms"
+client_id = "plantgraph-alarms"  # fixed, so the broker remembers us between connections
+batch_size = 500            # must stay below max_inflight_messages in mosquitto.conf
+batch_seconds = 1.0         # save a smaller batch after this long
+
+# --- Source files -----------------------------------------------------------
+# columns: our name = the names we accept in the file (a rename is one more name)
+# A missing required column stops the load. An unknown column is logged and kept.
+
+[files.functional_locations]
+key = "asset_id"
+required = ["asset_id", "parent_id", "level"]
+[files.functional_locations.columns]
+asset_id = ["FUNC_LOC", "TPLNR"]
+parent_id = ["SUPERIOR", "TPLMA"]
+level = ["CATEGORY"]
+type_code = ["OBJECT_TYPE", "EQART"]
+area = ["PLANT_SECTION", "BEBER"]
+description = ["DESCRIPTION", "PLTXT"]
+
+[files.work_orders]
+key = "order_id"
+required = ["order_id", "source_tag", "status", "created_at"]
+[files.work_orders.columns]
+order_id = ["ORDER_ID", "AUFNR"]
+order_type = ["ORDER_TYPE", "AUART"]
+source_tag = ["FUNC_LOC_REF", "TPLNR"]
+area_hint = ["PLANT_SECTION", "BEBER"]
+description = ["DESCRIPTION", "KTEXT"]
+priority = ["PRIORITY", "PRIOK"]
+status = ["STATUS"]
+created_at = ["CREATED_ON", "ERDAT"]
+finished_at = ["FINISHED_ON", "GETRI"]
+
+[files.historian_tags]
+key = "tag"
+required = ["tag", "unit"]
+[files.historian_tags.columns]
+tag = ["tag"]
+description = ["description"]
+unit = ["unit"]
+area_hint = ["area"]
+
+[files.readings]
+key = "tag"
+required = ["tag", "ts", "value", "unit", "recorded_at"]
+[files.readings.columns]
+tag = ["tag"]
+ts = ["ts", "timestamp"]
+value = ["value"]
+unit = ["unit"]
+recorded_at = ["recorded_at"]
+
+# --- Data quality thresholds --------------------------------------------------
+
+[quality]
+context_minutes = 60        # rows read from the neighboring days; keep above stuck_min_readings
+stale_minutes = 60          # freshness: silent for longer than this, while others still send
+gap_minutes = 5             # gaps: longer than this; 1-3 missing minutes are normal jitter
+late_minutes = 15           # a row that arrives later than this counts as late (still valid)
+stuck_min_readings = 20     # stuck: this many equal readings in a row
+stuck_max_normal_repeat_share = 0.5  # skip sensors that repeat more than this on a normal day
+spike_noise_factor = 5.2    # spikes: jump of this many times the sensor's normal noise
+unit_min_deviation = 0.4    # unit mismatch: at least 40% away from normal ...
+unit_max_deviation_after_fix = 0.3  # ... and within 30% after converting the unit
