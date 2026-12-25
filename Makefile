@@ -43,7 +43,7 @@ _demo: data up
 	@echo; echo "=== Start with an empty database"
 	$(PIPELINE) reset-db $(if $(YES),--yes)
 	@echo; echo "=== Alarms over MQTT, some of them delivered twice"
-	$(PIPELINE) alarms --idle-seconds 1
+	$(PIPELINE) alarms --idle-seconds 1 --discard-waiting
 	$(RUN) pipeline python -m sources.alarm_publisher $(DATA) --repeat-every 20
 	$(PIPELINE) alarms --idle-seconds 2
 	@echo; echo "=== Assets and work orders from CSV files"
@@ -68,7 +68,7 @@ full: ## Full data, 21.6 million readings (asks before deleting data)
 
 _full: data up
 	$(PIPELINE) reset-db $(if $(YES),--yes)
-	$(PIPELINE) alarms --idle-seconds 1
+	$(PIPELINE) alarms --idle-seconds 1 --discard-waiting
 	$(RUN) pipeline python -m sources.alarm_publisher $(DATA) --repeat-every 100
 	$(PIPELINE) alarms --idle-seconds 3
 	$(PIPELINE) files $(DATA) --readings

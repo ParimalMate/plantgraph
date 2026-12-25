@@ -82,6 +82,17 @@ class AlarmReceiver:
         return new
 
 
+def forget_waiting_alarms(settings: dict, host: str, port: int) -> None:
+    """Make the broker drop everything it keeps for us. Only for a fresh start."""
+    # Connecting with a clean session replaces the stored one.
+    client = mqtt.Client(
+        mqtt.CallbackAPIVersion.VERSION2, client_id=settings["client_id"], clean_session=True
+    )
+    client.on_connect = lambda client, *args: client.disconnect()
+    client.connect(host, port)
+    client.loop_forever()  # returns once we are disconnected
+
+
 def store_messages(conn, run_id: int, messages: list[tuple[str, str]]) -> int:
     """Insert alarm messages, skipping event ids we already have."""
     with conn.cursor() as cursor:

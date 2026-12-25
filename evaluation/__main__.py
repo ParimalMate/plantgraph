@@ -32,7 +32,7 @@ from generator.build import generate
 from plantgraph.build import build_model
 from plantgraph.config import database_url, load_config, mqtt_host, mqtt_port
 from plantgraph.db import connect, create_schema, start_run
-from plantgraph.extract_alarms import AlarmReceiver
+from plantgraph.extract_alarms import AlarmReceiver, forget_waiting_alarms
 from plantgraph.extract_files import load_csv, load_reading_files
 from sources.alarm_publisher import publish
 
@@ -123,7 +123,8 @@ def load_alarms(url: str, config: dict, data: Path) -> dict:
             receiver = AlarmReceiver(run, config["mqtt"], mqtt_host(), mqtt_port())
             return receiver.receive(idle_seconds)
 
-    receive(idle_seconds=1)  # makes the broker remember us, and clears old messages
+    forget_waiting_alarms(config["mqtt"], mqtt_host(), mqtt_port())
+    receive(idle_seconds=1)  # makes the broker remember us
     lines = (data / "alarms.jsonl").read_text().splitlines()
     sent = publish(mqtt_host(), mqtt_port(), lines, repeat_every=100)
     return {"different_alarms": len(lines), "messages_sent": sent, **receive(idle_seconds=3)}

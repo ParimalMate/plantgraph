@@ -20,7 +20,7 @@ The pipeline itself has one command per step. In front of each, write
 |---|---|
 | `files data/small-42` | loads assets and work orders from CSV; add `--readings` for the bulk load |
 | `historian --as-of 2026-11-01T12:00` | loads new and late readings over REST |
-| `alarms --idle-seconds 5` | receives alarms until it is quiet for 5 seconds |
+| `alarms --idle-seconds 5` | receives alarms until it is quiet for 5 seconds; `--discard-waiting` first drops alarms that the broker kept for us, for a fresh start only |
 | `build` | cleans, checks, quarantines, loads and links everything new |
 | `status` | shows what is in the database |
 | `review list` | shows tags that need a decision |

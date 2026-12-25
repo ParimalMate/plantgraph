@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from plantgraph.__main__ import main
 from plantgraph.build import build_model
 from plantgraph.db import start_run
 from plantgraph.extract_alarms import AlarmReceiver, message_key, store_messages
@@ -164,6 +165,28 @@ def test_crash_after_commit_but_before_confirming_does_not_duplicate(
     monkeypatch.undo()
     assert receive(db_url, mqtt_settings, broker) == {"received": 10, "new": 0}
     assert one(conn, "SELECT count(*) FROM raw.alarm_messages") == 10
+
+
+@pytest.mark.integration
+def test_a_fresh_start_does_not_receive_alarms_of_older_data(
+    db_url, conn, mqtt_settings, broker, monkeypatch
+):
+    """The broker keeps alarms for us, also those sent for another data set."""
+    monkeypatch.setenv("DATABASE_URL", db_url)
+    monkeypatch.setenv("MQTT_HOST", broker[0])
+    monkeypatch.setenv("MQTT_PORT", str(broker[1]))
+    monkeypatch.setattr("plantgraph.__main__.load_config", lambda: {"mqtt": mqtt_settings})
+    monkeypatch.setattr(
+        "sys.argv", ["plantgraph", "alarms", "--idle-seconds", "1", "--discard-waiting"]
+    )
+    receive(db_url, mqtt_settings, broker)
+    publish(*broker, [alarm(n, message="old data") for n in range(10)])
+    main()
+    assert one(conn, "SELECT count(*) FROM raw.alarm_messages") == 0
+
+    publish(*broker, [alarm(n, message="new data") for n in range(5)])
+    assert receive(db_url, mqtt_settings, broker) == {"received": 5, "new": 5}
+    assert one(conn, "SELECT count(*) FROM raw.alarm_messages WHERE payload LIKE '%new data%'") == 5
 
 
 @pytest.mark.integration

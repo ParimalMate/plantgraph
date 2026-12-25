@@ -9,7 +9,7 @@ import httpx
 from plantgraph.build import build_model
 from plantgraph.config import database_url, historian_url, load_config, mqtt_host, mqtt_port
 from plantgraph.db import connect, create_schema, drop_schema, start_run
-from plantgraph.extract_alarms import AlarmReceiver
+from plantgraph.extract_alarms import AlarmReceiver, forget_waiting_alarms
 from plantgraph.extract_files import load_csv, load_reading_files
 from plantgraph.extract_historian import HistorianClient, as_of_or_now, load_new_readings
 from plantgraph.linking import ReviewError, approve, pending_reviews, reject
@@ -71,6 +71,8 @@ def historian(args, config) -> None:
 
 def alarms(args, config) -> None:
     """Alarms over MQTT."""
+    if args.discard_waiting:
+        forget_waiting_alarms(config["mqtt"], mqtt_host(), mqtt_port())
     with start_run(database_url(), "alarms") as run, run.timed("receive alarms") as counts:
         receiver = AlarmReceiver(run, config["mqtt"], mqtt_host(), mqtt_port())
         counts.update(receiver.receive(args.idle_seconds))
@@ -164,6 +166,9 @@ def main() -> None:
     command = add("alarms", alarms, "receive alarms over MQTT into raw")
     command.add_argument(
         "--idle-seconds", type=float, default=0, help="stop after this much silence (0 = never)"
+    )
+    command.add_argument(
+        "--discard-waiting", action="store_true", help="first forget alarms kept by the broker"
     )
     add("build", build, "turn raw data into the model")
     command = add("review", review, "decide about tags the matcher was unsure of")
