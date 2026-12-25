@@ -109,7 +109,8 @@ confirmation, so a batch of 500 could never fill up. Both limits are raised in
   existed. A test compares a checksum of the generated data, so a later change cannot go unnoticed.
 - `plantgraph/` and `sources/` may not import the generator or mention the ground truth. A test
   enforces this, and the pipeline's container does not even contain that folder.
-- Thresholds were tuned on seed 42. Results come from seed 2027.
+- Thresholds were tuned on seed 42. Results come from seed 2027. `make evaluate EVAL_SEED=42
+  OUT=results/seed-42` repeats the tuning run.
 - Both seeds use the same generator, so this shows that the thresholds do not depend on one random
   draw. It does **not** show how PlantGraph would do on a real plant.
 
