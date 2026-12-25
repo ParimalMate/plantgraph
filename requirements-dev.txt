@@ -1,0 +1,5 @@
+-r requirements.txt
+pytest==9.2.0
+pytest-xdist==3.9.0
+testcontainers==4.16.0
+ruff==0.17.8
