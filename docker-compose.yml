@@ -21,11 +21,14 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
     # Sized for a laptop with 8 GB given to Docker. Durability settings
     # (fsync, synchronous_commit) stay at their safe defaults.
+    # work_mem and temp_buffers are large enough to sort and hold one day of
+    # readings in memory. Smaller values write gigabytes of temporary files.
     command: >
       postgres
       -c shared_buffers=2GB
       -c effective_cache_size=5GB
-      -c work_mem=64MB
+      -c work_mem=128MB
+      -c temp_buffers=128MB
       -c maintenance_work_mem=512MB
       -c max_wal_size=4GB
       -c checkpoint_timeout=15min

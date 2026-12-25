@@ -38,6 +38,15 @@ Reading 21.6 million rows through a paged API takes thousands of requests. `COPY
 into Postgres instead. Both ways end in the same raw table and the same `build`, and a test
 checks that they deliver the same rows.
 
+*What limits the bulk load:* the disk. During `COPY` the processors are about half idle. The same
+load of the seed 42 data (`COPY` plus final insert) took between 73 and 143 seconds on the same
+laptop. It was slow when macOS was indexing files, and after long writing, when this SSD drops from
+over 400 to about 220 MB/s. So read the time in the results as one sample, not as a constant.
+
+`work_mem` and `temp_buffers` are set so that one day fits in memory. That avoids about 7 GB of
+temporary files in a full load. It did not make the load faster (73 seconds before, 75 after), but
+there is no reason to write data that is thrown away.
+
 ## 6. The index is decided by correctness, then confirmed by the benchmark
 
 `INSERT ... ON CONFLICT (timeseries_id, ts)` needs a unique B-tree index on exactly these columns.

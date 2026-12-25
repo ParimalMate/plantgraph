@@ -248,6 +248,10 @@ def _benchmark(b: dict) -> list[str]:
         "`ON CONFLICT` needs a unique index on `(timeseries_id, ts)`, so design (d) is required "
         "for safe re-runs, whatever the timings say.",
         "",
+        "The bulk load stores the readings of one sensor next to each other, which makes (d) very "
+        "fast. In a live plant the readings of all sensors arrive mixed. Design (e) shows the same "
+        "index in that case, so it is the more realistic number for new data.",
+        "",
         f"<details><summary>EXPLAIN (ANALYZE, BUFFERS) for the {b['days']}-day query</summary>",
         "",
         *(line for design in designs.values() for line in _plan(design)),
