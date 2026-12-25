@@ -7,7 +7,16 @@ import pytest
 from plantgraph import build
 from plantgraph.build import build_model
 from plantgraph.db import start_run
-from tests.helpers import at, bulk, fake_historian, incremental, load_files, one, snapshot
+from tests.helpers import (
+    at,
+    bulk,
+    fake_historian,
+    incremental,
+    load_files,
+    make_source,
+    one,
+    snapshot,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -56,7 +65,7 @@ def test_many_small_loads_give_the_same_readings_as_one_big_load(
     for table in ("model.datapoints", "ops.quarantine"):
         conn.execute(f"TRUNCATE {table}")
     conn.execute("DELETE FROM ops.incidents")
-    conn.execute("INSERT INTO ops.day_queue VALUES ('2026-11-01', 1)")
+    conn.execute("INSERT INTO ops.day_queue (day, run_id) VALUES ('2026-11-01', 1)")
     with start_run(db_url, "rebuild") as run:
         build_model(run, config)
     at_once = snapshot(conn)
@@ -268,23 +277,3 @@ def test_bad_work_orders_are_quarantined_and_updates_are_applied(
     status = one(conn, "SELECT status FROM model.work_orders WHERE order_id = '5000001'")
     assert status == "CLOSED"
     assert one(conn, "SELECT count(*) FROM model.work_orders") == 51
-
-
-# --- A tiny hand-made source ---
-
-
-def make_source(folder, signals, unit="bar", day="2026-11-01"):
-    """signals: {tag: [(minute, value, minutes_late), ...]}"""
-    (folder / "readings").mkdir(parents=True)
-    (folder / "historian_tags.csv").write_text(
-        "tag,description,unit,area\n" + "".join(f"{tag},,{unit},23\n" for tag in signals)
-    )
-    lines = ["tag,ts,value,unit,recorded_at"]
-    for tag, rows in signals.items():
-        for minute, value, late in rows:
-            ts, stored = at(0, minute), at(0, minute + late)
-            lines.append(
-                f"{tag},{ts:%Y-%m-%dT%H:%M:%SZ},{value},{unit},{stored:%Y-%m-%dT%H:%M:%SZ}"
-            )
-    (folder / "readings" / f"{day}.csv").write_text("\n".join(lines) + "\n")
-    return folder

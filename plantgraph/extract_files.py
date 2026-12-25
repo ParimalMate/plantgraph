@@ -149,7 +149,8 @@ def newest_per_tag(conn, day: date) -> dict:
 def queue_day(conn, run_id: int, day: date) -> None:
     """Mark a day for rebuilding, in the same transaction as its raw rows."""
     conn.execute(
-        "INSERT INTO ops.day_queue (day, run_id) VALUES (%s, %s) ON CONFLICT DO NOTHING",
+        """INSERT INTO ops.day_queue (day, run_id) VALUES (%s, %s)
+           ON CONFLICT (day) DO UPDATE SET is_loaded = false""",
         (day, run_id),
     )
 

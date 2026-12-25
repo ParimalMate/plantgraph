@@ -73,7 +73,11 @@ def build_readings(run, config: dict) -> None:
             counts["new"] = sum(run.parallel(check, days, workers))
         with run.timed("load datapoints", f"{len(days)} days") as counts:
             counts["new"] = sum(run.parallel(load, days, workers))
-        find_gaps(run, days, quality, workers)
+    # Includes days that an earlier run loaded just before it crashed.
+    loaded = _queued_days(run, is_loaded=True)
+    if loaded:
+        find_gaps(run, loaded, quality, workers)
+        run.conn.execute("DELETE FROM ops.day_queue WHERE is_loaded")
     with run.conn.transaction():
         run_file(
             run.conn,
@@ -89,12 +93,20 @@ def _days_to_build(run) -> list[date]:
             """INSERT INTO ops.day_queue (day, run_id)
                SELECT DISTINCT q.day + step, %s
                FROM ops.day_queue AS q CROSS JOIN (VALUES (-1), (1)) AS neighbor (step)
-               WHERE EXISTS (SELECT 1 FROM raw.historian_readings AS r
+               WHERE NOT q.is_loaded
+                 AND EXISTS (SELECT 1 FROM raw.historian_readings AS r
                              WHERE r.reading_day = q.day + step)
-               ON CONFLICT DO NOTHING""",
+               ON CONFLICT (day) DO UPDATE SET is_loaded = false""",
             (run.run_id,),
         )
-    return [row["day"] for row in run.conn.execute("SELECT day FROM ops.day_queue ORDER BY day")]
+    return _queued_days(run, is_loaded=False)
+
+
+def _queued_days(run, is_loaded: bool) -> list[date]:
+    rows = run.conn.execute(
+        "SELECT day FROM ops.day_queue WHERE is_loaded = %s ORDER BY day", (is_loaded,)
+    )
+    return [row["day"] for row in rows]
 
 
 def stage_day(conn, day: date, quality: dict) -> int:
@@ -136,7 +148,7 @@ def load_day(run, conn, day: date, quality: dict) -> int:
         quarantined = run_file(conn, "transform/quarantine_day.sql", params)
         run_file(conn, "transform/remove_datapoints.sql", params)
         loaded = run_file(conn, "transform/load_datapoints.sql", params)
-        conn.execute("DELETE FROM ops.day_queue WHERE day = %s", (day,))
+        conn.execute("UPDATE ops.day_queue SET is_loaded = true WHERE day = %s", (day,))
         run.step(
             "load day",
             f"{day}, {quarantined} rows quarantined",

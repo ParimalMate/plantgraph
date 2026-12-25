@@ -32,12 +32,15 @@ CREATE TABLE IF NOT EXISTS ops.watermarks (
     PRIMARY KEY (source, source_key)
 );
 
--- Days whose raw readings changed and must be rebuilt. A day is added in the
--- same transaction as its raw rows, and removed in the same transaction as its
--- model rows. So a crash in between can never lose data.
+-- Days whose raw readings changed and must be rebuilt.
+--   1. A day is added in the same transaction as its raw rows.
+--   2. is_loaded becomes true in the same transaction as its model rows.
+--   3. The day is removed once its gaps have been checked too.
+-- So after a crash at any point, the next run knows what is left to do.
 CREATE TABLE IF NOT EXISTS ops.day_queue (
-    day    date PRIMARY KEY,
-    run_id int NOT NULL REFERENCES ops.run_log
+    day       date PRIMARY KEY,
+    is_loaded boolean NOT NULL DEFAULT false,
+    run_id    int     NOT NULL REFERENCES ops.run_log
 );
 
 -- Bad rows, with the check that rejected them.

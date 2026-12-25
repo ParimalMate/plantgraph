@@ -90,3 +90,22 @@ def incremental(url: str, http, config: dict, as_of: datetime, build: bool = Tru
 
 def at(hour: int, minute: int = 0, day: int = 1) -> datetime:
     return datetime(2026, 11, day, tzinfo=UTC) + timedelta(hours=hour, minutes=minute)
+
+
+def make_source(folder, signals, unit="bar", day="2026-11-01"):
+    """A complete, tiny source folder. signals: {tag: [(minute, value, minutes_late), ...]}"""
+    (folder / "readings").mkdir(parents=True)
+    (folder / "functional_locations.csv").write_text("FUNC_LOC,SUPERIOR,CATEGORY\nSITE-1,,SITE\n")
+    (folder / "work_orders.csv").write_text("ORDER_ID,FUNC_LOC_REF,STATUS,CREATED_ON\n")
+    (folder / "historian_tags.csv").write_text(
+        "tag,description,unit,area\n" + "".join(f"{tag},,{unit},23\n" for tag in signals)
+    )
+    lines = ["tag,ts,value,unit,recorded_at"]
+    for tag, rows in signals.items():
+        for minute, value, late in rows:
+            ts, stored = at(0, minute), at(0, minute + late)
+            lines.append(
+                f"{tag},{ts:%Y-%m-%dT%H:%M:%SZ},{value},{unit},{stored:%Y-%m-%dT%H:%M:%SZ}"
+            )
+    (folder / "readings" / f"{day}.csv").write_text("\n".join(lines) + "\n")
+    return folder
