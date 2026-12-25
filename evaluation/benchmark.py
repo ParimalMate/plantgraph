@@ -117,12 +117,11 @@ def _time_query(conn, table: str, params: dict) -> dict:
 
 
 def _size_mb(conn, table: str, what: str) -> float:
-    return (
-        conn.execute(
-            f"""SELECT sum(pg_{what}_size(relid)) / 1024 / 1024 AS mb
-            FROM pg_partition_tree(%s) WHERE isleaf""",
-            (table,),
-        )
-        .fetchone()["mb"]
-        .__float__()
-    )
+    """Size of a table or its indexes, over all partitions if it has any."""
+    row = conn.execute(
+        f"""SELECT sum(pg_{what}_size(coalesce(part.relid, %(table)s::regclass)))::float8 AS bytes
+            FROM (SELECT 1) AS always_one_row
+            LEFT JOIN pg_partition_tree(%(table)s) AS part ON part.isleaf""",
+        {"table": table},
+    ).fetchone()
+    return row["bytes"] / 1024 / 1024

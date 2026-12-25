@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from evaluation.report import percent, render, summary_rows, table, verdict
+from evaluation.report import percent, render, summary_rows, summary_table, verdict
 
 # `make evaluate` skips these: it is about to create a new results.json.
 pytestmark = pytest.mark.published
@@ -28,8 +28,7 @@ def test_results_page_is_generated_from_the_json(results):
 
 
 def test_readme_shows_exactly_the_measured_results(results):
-    expected = table(["Metric", "Target", "Measured", "Target"], summary_rows(results))
-    assert expected in (ROOT / "README.md").read_text()
+    assert summary_table(results) in (ROOT / "README.md").read_text()
 
 
 # --- The report itself ---
