@@ -78,3 +78,19 @@ stuck_max_normal_repeat_share = 0.5  # skip sensors that repeat more than this o
 spike_noise_factor = 5.2    # spikes: jump of this many times the sensor's normal noise
 unit_min_deviation = 0.4    # unit mismatch: at least 40% away from normal ...
 unit_max_deviation_after_fix = 0.3  # ... and within 30% after converting the unit
+
+# --- Entity matching ------------------------------------------------------------
+
+[matching]
+suffixes = [".PV", "_PV", ".MEAS"]  # endings that source systems add to a tag
+link_from = 0.8             # this confident or more: link automatically
+orphan_below = 0.7          # less than this for every asset: the tag has no asset
+tie_margin = 0.05           # the best must beat the second best by this much
+
+[matching.evidence]         # added to the text similarity, which is 0 to 1
+area_hint_agrees = 0.05     # the source's area field names the asset's area
+area_hint_differs = -0.10   # it names another area than the tag and the asset
+only_area_hint_differs = -0.30  # the same, and the tag itself has no area
+area_unknown = -0.10        # neither the tag nor the source says which area
+type_differs = -0.30        # e.g. the unit is degC, but the asset measures pressure
+may_be_unregistered = -0.16 # a correctly written tag that is just not in the register

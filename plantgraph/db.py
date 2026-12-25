@@ -16,8 +16,12 @@ LOCK_NUMBER = 7_526_841  # any fixed number; only one pipeline run may hold it
 log = logging.getLogger("plantgraph")
 
 
-def connect(url: str) -> psycopg.Connection:
+def connect(url: str, read_only: bool = False) -> psycopg.Connection:
     """Every statement commits on its own, unless inside `with conn.transaction()`."""
+    options = "-c timezone=UTC"
+    if read_only:
+        # Postgres itself then refuses every write on this connection.
+        options += " -c default_transaction_read_only=on"
     return psycopg.connect(
         url,
         autocommit=True,
@@ -25,7 +29,7 @@ def connect(url: str) -> psycopg.Connection:
         # Always plan with the real parameter values, so Postgres can skip
         # the partitions of other days.
         prepare_threshold=None,
-        options="-c timezone=UTC",
+        options=options,
     )
 
 

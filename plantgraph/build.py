@@ -1,4 +1,4 @@
-"""Turn raw data into the model: clean, check, quarantine, load.
+"""Turn raw data into the model: clean, check, quarantine, load, link.
 
 Readings are rebuilt one day at a time from raw. Rebuilding a day always gives
 the same result, so any step can safely run again after a crash or a replay.
@@ -12,6 +12,7 @@ from datetime import time as day_time
 from psycopg import sql
 
 from plantgraph.db import create_partitions, partition, run_file
+from plantgraph.linking import link_tags
 
 log = logging.getLogger("plantgraph")
 # The spike check uses the result of the unit check, so it comes last.
@@ -22,6 +23,7 @@ SENSORS_PER_GAP_BATCH = 25
 def build_model(run, config: dict) -> None:
     build_reference_data(run)
     build_readings(run, config)
+    link_tags(run, config)
 
 
 # --- Assets, sensors, work orders and alarms -----------------------------------
