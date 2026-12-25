@@ -9,7 +9,10 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q"
-markers = ["integration: needs Docker (starts a real Postgres or MQTT broker)"]
+markers = [
+    "integration: needs Docker (starts a real Postgres or MQTT broker)",
+    "published: compares the documents with results/results.json",
+]
 filterwarnings = [
     # Starlette plans to replace httpx with httpx2 in its test client. Nothing to do yet.
     "ignore:Using `httpx` with `starlette.testclient` is deprecated",

@@ -86,9 +86,10 @@ lint: $(VENV)/pytest ## Check code style
 	$(VENV)/ruff format --check .
 
 test: lint ## Run all tests (starts its own Postgres and MQTT broker)
-	$(VENV)/pytest -n 4 --junitxml=results/test-report.xml
+	$(VENV)/pytest -n 4
 
-evaluate: test build-image ## Measure everything on seed 2027 and write results/
+evaluate: lint build-image ## Measure everything on seed 2027 and write results/
+	$(VENV)/pytest -n 4 -m "not published" --junitxml=results/test-report.xml
 	docker compose up -d --wait postgres mosquitto
 	@GIT_COMMIT="$$(git rev-parse --short HEAD)$$(git diff --quiet HEAD -- . ':!results' || echo ' plus uncommitted changes')" \
 	 HOST_HARDWARE="$$(sh docker/hardware.sh)" \
